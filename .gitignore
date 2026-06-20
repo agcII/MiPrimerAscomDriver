@@ -1,0 +1,26 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Logs and diagnostics
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# JetBrains Rider / IntelliJ
+.idea/
+
+# Conservar configuraciones compartidas de ejecución de Rider para este proyecto
+!.idea/
+!.idea/.idea.MiFocuserAscom/
+!.idea/.idea.MiFocuserAscom/.idea/
+!.idea/.idea.MiFocuserAscom/.idea/runConfigurations/
+!.idea/.idea.MiFocuserAscom/.idea/runConfigurations/*.xml
