@@ -133,13 +133,13 @@ No implementado por diseño (sin soporte específico de firmware/protocolo):
 - `HANDOFF.md`: estado técnico detallado y decisiones vigentes.
 - `docs/conversation-bootstrap.md`: resumen del historial de decisiones que originaron el proyecto.
 
-## Pendientes principales
+## Principales ya efectuados
 
-- Ajustar firmware Teensy 4.1 a control real de motor/pasos (actualmente hay firmware base de simulación).
+- Se ha usado una Teensy 4.1 con pantalla TFT para control simulado de motor/pasos (actualmente hay firmware base de simulación).
 - Ejecutar Conform y corregir incidencias.
-- Soporte real/configurable de temperatura.
+- Soporte de temperatura añadido.
 - Reconexión/reintentos automáticos en `SerialLink`.
-- Instalador (por ejemplo Inno Setup) para despliegue.
+- Instalador Inno Setup para despliegue.
 
 ## Firmware Teensy (protocolo simple)
 
