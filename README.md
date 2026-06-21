@@ -80,6 +80,32 @@ Referencias ASCOM esperadas (configuradas en el `.csproj`):
 
 Para desregistrar: `unregister.bat`.
 
+### Instalador EXE (Inno Setup)
+
+Se incluye script listo en:
+
+- `installer/MiFocuserAscom.iss`
+
+Requisitos:
+
+- Instalar Inno Setup desde `https://jrsoftware.org/isinfo.php`.
+
+Uso:
+
+1. Compilar el driver en `Debug` para generar `MiFocuserAscom/bin/Debug/ASCOM.MiFocuser.Focuser.dll`.
+2. Abrir `installer/MiFocuserAscom.iss` con Inno Setup.
+3. Compilar el script (`Build -> Compile`).
+4. Se generará `MiFocuserAscom-Setup.exe` en la carpeta `installer`.
+
+El instalador:
+
+- Copia la DLL del driver y `README.md` a `Program Files\MiFocuserAscom`.
+- Registra COM en 32/64 bits con `RegAsm /codebase` durante la instalación.
+- Ejecuta `RegAsm /unregister` en 32/64 bits durante la desinstalación.
+- Usa explícitamente `RegAsm` de `.NET Framework 4.x` desde:
+  - `C:\Windows\Microsoft.NET\Framework\v4.0.30319\RegAsm.exe`
+  - `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\RegAsm.exe`
+
 ## Validación recomendada
 
 - Ejecutar **Conform Universal** para cumplimiento de `IFocuserV3`.
