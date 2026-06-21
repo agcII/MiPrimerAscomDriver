@@ -23,6 +23,9 @@ namespace ASCOM.MiFocuser
 
             textBoxBaudRate.Text = Focuser.baudRate.ToString();
             checkBoxTrace.Checked = Focuser.traceState;
+            checkBoxTempCompSupported.Checked = Focuser.tempCompSupported;
+            checkBoxTempCompEnabled.Checked = Focuser.tempCompState;
+            checkBoxTempCompEnabled.Enabled = checkBoxTempCompSupported.Checked;
         }
 
         private void buttonOk_Click(object sender, EventArgs e)
@@ -31,8 +34,17 @@ namespace ASCOM.MiFocuser
             if (int.TryParse(textBoxBaudRate.Text, out int b) && b > 0)
                 Focuser.baudRate = b;
             Focuser.traceState = checkBoxTrace.Checked;
+            Focuser.tempCompSupported = checkBoxTempCompSupported.Checked;
+            Focuser.tempCompState = checkBoxTempCompSupported.Checked && checkBoxTempCompEnabled.Checked;
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        private void checkBoxTempCompSupported_CheckedChanged(object sender, EventArgs e)
+        {
+            checkBoxTempCompEnabled.Enabled = checkBoxTempCompSupported.Checked;
+            if (!checkBoxTempCompSupported.Checked)
+                checkBoxTempCompEnabled.Checked = false;
         }
 
         private void buttonCancel_Click(object sender, EventArgs e)

@@ -23,15 +23,22 @@ namespace ASCOM.MiFocuser
         internal const string BaudRateDefault = "115200";
         internal const string TraceStateProfileName = "Trace Level";
         internal const string TraceStateDefault = "false";
+        internal const string TempCompSupportedProfileName = "TempComp Supported";
+        internal const string TempCompSupportedDefault = "false";
+        internal const string TempCompStateProfileName = "TempComp Enabled";
+        internal const string TempCompStateDefault = "false";
 
         internal static string comPort = ComPortDefault;
         internal static int baudRate = 115200;
         internal static bool traceState;
+        internal static bool tempCompSupported;
+        internal static bool tempCompState;
 
         private SerialLink link;
         private bool connectedState;
         private TraceLogger tl;
         private int cachedMaxStep = 100000;
+        private int cachedMaxIncrement = 10000;
 
         public Focuser()
         {
@@ -82,6 +89,14 @@ namespace ASCOM.MiFocuser
                 var baudValue = p.GetValue(DriverId, BaudRateProfileName, string.Empty, BaudRateDefault);
                 if (!int.TryParse(baudValue, out baudRate) || baudRate <= 0)
                     baudRate = Convert.ToInt32(BaudRateDefault);
+
+                var tempCompSupportedValue = p.GetValue(DriverId, TempCompSupportedProfileName, string.Empty, TempCompSupportedDefault);
+                if (!bool.TryParse(tempCompSupportedValue, out tempCompSupported))
+                    tempCompSupported = Convert.ToBoolean(TempCompSupportedDefault);
+
+                var tempCompStateValue = p.GetValue(DriverId, TempCompStateProfileName, string.Empty, TempCompStateDefault);
+                if (!bool.TryParse(tempCompStateValue, out tempCompState))
+                    tempCompState = Convert.ToBoolean(TempCompStateDefault);
             }
         }
 
@@ -93,6 +108,8 @@ namespace ASCOM.MiFocuser
                 p.WriteValue(DriverId, TraceStateProfileName, traceState.ToString());
                 p.WriteValue(DriverId, ComPortProfileName, comPort);
                 p.WriteValue(DriverId, BaudRateProfileName, baudRate.ToString());
+                p.WriteValue(DriverId, TempCompSupportedProfileName, tempCompSupported.ToString());
+                p.WriteValue(DriverId, TempCompStateProfileName, tempCompState.ToString());
             }
         }
 
@@ -127,6 +144,30 @@ namespace ASCOM.MiFocuser
             try
             {
                 return link.SendCommand(command);
+            }
+            catch (TimeoutException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.DriverException(member + ": timeout de comunicacion serie", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.NotConnectedException(member + ": puerto serie no disponible", ex);
+            }
+            catch (IOException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.NotConnectedException(member + ": enlace serie cerrado", ex);
+            }
+        }
+
+        private void SendCommandBlindChecked(string member, string command)
+        {
+            CheckConnected(member);
+            try
+            {
+                link.SendCommandBlind(command);
             }
             catch (TimeoutException ex)
             {

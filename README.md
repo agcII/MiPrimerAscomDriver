@@ -21,8 +21,19 @@ Comandos y respuestas por línea (`\n`):
 - `H` -> `OK` (halt)
 - `T` -> `<float>` o `NA` (temperatura)
 - `X` -> `<N>` (MaxStep)
+- `I` -> `<N>` (MaxIncrement)
+- `C` -> `0|1` (estado TempComp)
+- `C0` / `C1` -> `OK` (desactivar/activar TempComp)
+- `CLIENT <name>` -> `OK` (identifica cliente/sesion en firmware)
+- `BYE` -> `OK` (cierre de sesion)
+- `Q` -> `0|1,<name>` (estado de sesion y cliente)
 
 Si la lectura de `X` falla al conectar, el driver usa `100000` como valor de respaldo.
+
+El soporte de compensación de temperatura es configurable en `Setup`:
+
+- `Firmware soporta TempComp`: habilita/deshabilita esta capacidad en el driver.
+- `Activar compensacion`: estado inicial que el driver intentará aplicar al conectar.
 
 ## Estructura del proyecto
 
@@ -74,6 +85,23 @@ Para desregistrar: `unregister.bat`.
 - Ejecutar **Conform Universal** para cumplimiento de `IFocuserV3`.
 - Prueba real en N.I.N.A. (Equipment -> Focuser -> ASCOM -> `Mi Focuser Teensy`).
 
+## Cobertura ASCOM implementada (IFocuserV3)
+
+Implementado en driver:
+
+- Estado y conexión: `Connected` / `Link`.
+- Capacidades y movimiento: `Absolute`, `Move()`, `Halt()`, `Position`, `IsMoving`, `MaxStep`, `MaxIncrement`.
+- Temperatura: `Temperature` (si firmware responde `NA`, el driver reporta propiedad no implementada).
+- Compensación térmica: `TempCompAvailable`, `TempComp`.
+- Metadatos: `Name`, `Description`, `DriverInfo`, `DriverVersion`, `InterfaceVersion`.
+- Extensiones ASCOM de comando: `CommandString`, `CommandBool`, `CommandBlind` en modo `Raw=true` y acción `SerialRaw` en `SupportedActions`.
+
+No implementado por diseño (sin soporte específico de firmware/protocolo):
+
+- `StepSize` (el protocolo actual no expone tamaño de paso físico calibrado).
+- `Action` distinta de `SerialRaw`.
+- `Command*` con `Raw=false`.
+
 ## Archivos de contexto
 
 - `HANDOFF.md`: estado técnico detallado y decisiones vigentes.
@@ -93,14 +121,20 @@ Se añadió un firmware base en:
 
 - `firmware/teensy41-simple-protocol/teensy41-simple-protocol.ino`
 
-Este firmware implementa el protocolo mínimo esperado por el driver ASCOM:
+Este firmware implementa el protocolo esperado por el driver ASCOM:
 
-- `M<N>` -> `OK`
+- `M<N>` -> `OK` (si el salto supera `MaxIncrement`, responde `ERR`)
 - `P` -> `<N>`
 - `S` -> `0|1`
 - `H` -> `OK`
-- `T` -> `NA`
-- `X` -> `100000`
+- `T` -> `<float>`
+- `X` -> `<N>` (`MaxStep`)
+- `I` -> `<N>` (`MaxIncrement`)
+- `C` -> `0|1` (estado TempComp)
+- `C0` / `C1` -> `OK` (desactivar/activar TempComp)
+- `CLIENT <name>` -> `OK` (identificacion de cliente/sesion)
+- `BYE` -> `OK` (fin de sesion)
+- `Q` -> `0|1,<name>` (estado de sesion actual)
 
 Notas:
 

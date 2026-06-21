@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 
 namespace ASCOM.MiFocuser
@@ -25,14 +26,17 @@ namespace ASCOM.MiFocuser
             set => Connected = value;
         }
 
-        public int MaxIncrement => cachedMaxStep;
+        public int MaxIncrement => cachedMaxIncrement;
         public int MaxStep => cachedMaxStep;
 
         public void Move(int Position)
         {
             CheckConnected("Move");
+            var current = this.Position;
             if (Position < 0 || Position > cachedMaxStep)
                 throw new ASCOM.InvalidValueException("Move", Position.ToString(CultureInfo.InvariantCulture), "0.." + cachedMaxStep);
+            if (Math.Abs(Position - current) > cachedMaxIncrement)
+                throw new ASCOM.InvalidValueException("Move", Position.ToString(CultureInfo.InvariantCulture), "incremento maximo permitido: " + cachedMaxIncrement);
             SendCommandChecked("Move", "M" + Position.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -52,11 +56,45 @@ namespace ASCOM.MiFocuser
 
         public bool TempComp
         {
-            get => false;
-            set => throw new ASCOM.PropertyNotImplementedException("TempComp", true);
+            get
+            {
+                if (!TempCompAvailable)
+                    throw new ASCOM.PropertyNotImplementedException("TempComp", false);
+
+                if (!Connected)
+                    return tempCompState;
+
+                var response = SendCommandChecked("TempComp", "C");
+                if (response == "1")
+                {
+                    tempCompState = true;
+                    return true;
+                }
+
+                if (response == "0")
+                {
+                    tempCompState = false;
+                    return false;
+                }
+
+                throw new ASCOM.DriverException("TempComp: respuesta invalida del controlador: " + response);
+            }
+            set
+            {
+                if (!TempCompAvailable)
+                    throw new ASCOM.PropertyNotImplementedException("TempComp", true);
+
+                tempCompState = value;
+                if (!Connected) return;
+
+                var command = value ? "C1" : "C0";
+                var response = SendCommandChecked("TempComp", command);
+                if (response != "OK" && response != "1" && response != "0")
+                    throw new ASCOM.DriverException("TempComp: respuesta invalida del controlador: " + response);
+            }
         }
 
-        public bool TempCompAvailable => false;
+        public bool TempCompAvailable => tempCompSupported;
 
         public double Temperature
         {

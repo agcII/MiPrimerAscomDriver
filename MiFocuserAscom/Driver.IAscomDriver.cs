@@ -27,6 +27,21 @@ namespace ASCOM.MiFocuser
                         link.Open();
                         var resp = link.SendCommand("X");
                         if (int.TryParse(resp, out int m) && m > 0) cachedMaxStep = m;
+                        var maxIncrementResp = link.SendCommand("I");
+                        if (int.TryParse(maxIncrementResp, out int i) && i > 0) cachedMaxIncrement = i;
+                        else cachedMaxIncrement = cachedMaxStep;
+
+                        if (tempCompSupported)
+                        {
+                            var tempCompCommand = tempCompState ? "C1" : "C0";
+                            var tempCompResp = link.SendCommand(tempCompCommand);
+                            if (tempCompResp != "OK" && tempCompResp != "1" && tempCompResp != "0")
+                                throw new ASCOM.DriverException("TempComp: respuesta invalida del controlador: " + tempCompResp);
+                        }
+
+                        // Identifica cliente para trazabilidad de sesion en firmware (best-effort).
+                        try { link.SendCommandBlind("CLIENT ASCOM_DRIVER"); } catch { }
+
                         connectedState = true;
                         tl?.LogMessage("Connected", "Conectado a " + comPort + " @" + baudRate);
                     }
@@ -40,6 +55,7 @@ namespace ASCOM.MiFocuser
                 }
                 else
                 {
+                    try { link?.SendCommandBlind("BYE"); } catch { }
                     DisconnectInternal();
                     tl?.LogMessage("Connected", "Desconectado");
                 }
@@ -60,19 +76,48 @@ namespace ASCOM.MiFocuser
         public short InterfaceVersion => 3;
         public string Name => DriverDescription;
 
-        public ArrayList SupportedActions => new ArrayList();
+        public ArrayList SupportedActions => new ArrayList { "SerialRaw" };
 
         public string Action(string ActionName, string ActionParameters)
-            => throw new ASCOM.ActionNotImplementedException(ActionName);
+        {
+            if (string.Equals(ActionName, "SerialRaw", System.StringComparison.OrdinalIgnoreCase))
+                return CommandString(ActionParameters, true);
+            throw new ASCOM.ActionNotImplementedException(ActionName);
+        }
 
         public void CommandBlind(string Command, bool Raw = false)
-            => throw new ASCOM.MethodNotImplementedException("CommandBlind");
+        {
+            if (!Raw)
+                throw new ASCOM.MethodNotImplementedException("CommandBlind (Raw=false)");
+            if (string.IsNullOrWhiteSpace(Command))
+                throw new ASCOM.InvalidValueException("CommandBlind", Command ?? "<null>", "Comando no vacio");
+            SendCommandBlindChecked("CommandBlind", Command.Trim());
+        }
 
         public bool CommandBool(string Command, bool Raw = false)
-            => throw new ASCOM.MethodNotImplementedException("CommandBool");
+        {
+            if (!Raw)
+                throw new ASCOM.MethodNotImplementedException("CommandBool (Raw=false)");
+            if (string.IsNullOrWhiteSpace(Command))
+                throw new ASCOM.InvalidValueException("CommandBool", Command ?? "<null>", "Comando no vacio");
+
+            var response = SendCommandChecked("CommandBool", Command.Trim());
+            if (response == "1" || string.Equals(response, "TRUE", System.StringComparison.OrdinalIgnoreCase) || string.Equals(response, "OK", System.StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (response == "0" || string.Equals(response, "FALSE", System.StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            throw new ASCOM.DriverException("CommandBool: respuesta no booleana: " + response);
+        }
 
         public string CommandString(string Command, bool Raw = false)
-            => throw new ASCOM.MethodNotImplementedException("CommandString");
+        {
+            if (!Raw)
+                throw new ASCOM.MethodNotImplementedException("CommandString (Raw=false)");
+            if (string.IsNullOrWhiteSpace(Command))
+                throw new ASCOM.InvalidValueException("CommandString", Command ?? "<null>", "Comando no vacio");
+            return SendCommandChecked("CommandString", Command.Trim());
+        }
 
         public void SetupDialog()
         {
