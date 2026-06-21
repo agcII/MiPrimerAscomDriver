@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace ASCOM.MiFocuser
@@ -13,31 +14,49 @@ namespace ASCOM.MiFocuser
                 if (value == connectedState) return;
                 if (value)
                 {
-                    link = new SerialLink(comPort, baudRate);
-                    link.Open();
                     try
                     {
+                        var ports = GetAvailablePorts();
+                        if (string.IsNullOrWhiteSpace(comPort))
+                            throw new ASCOM.NotConnectedException("No hay puerto COM configurado en el driver.");
+
+                        if (ports.Length > 0 && System.Array.IndexOf(ports, comPort) < 0)
+                            throw new ASCOM.NotConnectedException("No se pudo abrir el puerto " + comPort + ". Puertos detectados: " + string.Join(", ", ports));
+
+                        link = new SerialLink(comPort, baudRate);
+                        link.Open();
                         var resp = link.SendCommand("X");
                         if (int.TryParse(resp, out int m) && m > 0) cachedMaxStep = m;
+                        connectedState = true;
+                        tl?.LogMessage("Connected", "Conectado a " + comPort + " @" + baudRate);
                     }
-                    catch { /* valor por defecto */ }
-                    connectedState = true;
-                    tl?.LogMessage("Connected", "Conectado a " + comPort);
+                    catch (System.Exception ex)
+                    {
+                        DisconnectInternal();
+                        var ports = GetAvailablePorts();
+                        var detected = ports.Length == 0 ? "ninguno" : string.Join(", ", ports);
+                        throw new ASCOM.NotConnectedException("No se pudo abrir el puerto " + comPort + " (" + baudRate + " baudios). Puertos detectados: " + detected, ex);
+                    }
                 }
                 else
                 {
-                    link?.Close();
-                    link?.Dispose();
-                    link = null;
-                    connectedState = false;
+                    DisconnectInternal();
                     tl?.LogMessage("Connected", "Desconectado");
                 }
             }
         }
 
-        public string Description => DriverDescription;
-        public string DriverInfo => "Mi Focuser Teensy ASCOM driver. Version " + DriverVersion;
-        public string DriverVersion => "1.0";
+        public string Description => "ASCOM IFocuserV3 para enfocador Teensy 4.1 por USB-CDC.";
+        public string DriverInfo => "Mi Focuser Teensy ASCOM driver (IFocuserV3). Version " + DriverVersion;
+        public string DriverVersion
+        {
+            get
+            {
+                var version = Assembly.GetExecutingAssembly().GetName().Version;
+                if (version == null) return "1.0";
+                return version.Major + "." + version.Minor;
+            }
+        }
         public short InterfaceVersion => 3;
         public string Name => DriverDescription;
 

@@ -81,11 +81,32 @@ Para desregistrar: `unregister.bat`.
 
 ## Pendientes principales
 
-- Implementar firmware Teensy 4.1 (PlatformIO) alineado con el protocolo.
+- Ajustar firmware Teensy 4.1 a control real de motor/pasos (actualmente hay firmware base de simulación).
 - Ejecutar Conform y corregir incidencias.
 - Soporte real/configurable de temperatura.
 - Reconexión/reintentos automáticos en `SerialLink`.
 - Instalador (por ejemplo Inno Setup) para despliegue.
+
+## Firmware Teensy (protocolo simple)
+
+Se añadió un firmware base en:
+
+- `firmware/teensy41-simple-protocol/teensy41-simple-protocol.ino`
+
+Este firmware implementa el protocolo mínimo esperado por el driver ASCOM:
+
+- `M<N>` -> `OK`
+- `P` -> `<N>`
+- `S` -> `0|1`
+- `H` -> `OK`
+- `T` -> `NA`
+- `X` -> `100000`
+
+Notas:
+
+- Es un firmware de arranque para validar comunicación USB-CDC con N.I.N.A./ASCOM.
+- El movimiento está simulado por software (`currentPosition` hacia `targetPosition`).
+- Para uso real del enfocador, hay que sustituir `processMotion()` por control de motor (step/dir, finales de carrera, homing, etc.).
 
 ## Preparación para primer commit y GitHub
 

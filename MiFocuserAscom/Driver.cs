@@ -1,7 +1,10 @@
 using System;
+using System.IO;
+using System.IO.Ports;
 using System.Runtime.InteropServices;
 using ASCOM.DeviceInterface;
 using ASCOM.Utilities;
+using ASCOM.Utilities.Exceptions;
 
 namespace ASCOM.MiFocuser
 {
@@ -51,7 +54,17 @@ namespace ASCOM.MiFocuser
             {
                 p.DeviceType = DeviceType;
                 if (register) p.Register(DriverId, DriverDescription);
-                else p.Unregister(DriverId);
+                else
+                {
+                    try
+                    {
+                        p.Unregister(DriverId);
+                    }
+                    catch (DriverNotRegisteredException)
+                    {
+                        // Idempotente: si ya no esta registrado, desregistrar igualmente se considera OK.
+                    }
+                }
             }
         }
 
@@ -60,9 +73,15 @@ namespace ASCOM.MiFocuser
             using (var p = new Profile())
             {
                 p.DeviceType = DeviceType;
-                traceState = Convert.ToBoolean(p.GetValue(DriverId, TraceStateProfileName, string.Empty, TraceStateDefault));
-                comPort = p.GetValue(DriverId, ComPortProfileName, string.Empty, ComPortDefault);
-                baudRate = Convert.ToInt32(p.GetValue(DriverId, BaudRateProfileName, string.Empty, BaudRateDefault));
+                var traceValue = p.GetValue(DriverId, TraceStateProfileName, string.Empty, TraceStateDefault);
+                if (!bool.TryParse(traceValue, out traceState)) traceState = Convert.ToBoolean(TraceStateDefault);
+
+                var portValue = p.GetValue(DriverId, ComPortProfileName, string.Empty, ComPortDefault);
+                comPort = string.IsNullOrWhiteSpace(portValue) ? ComPortDefault : portValue;
+
+                var baudValue = p.GetValue(DriverId, BaudRateProfileName, string.Empty, BaudRateDefault);
+                if (!int.TryParse(baudValue, out baudRate) || baudRate <= 0)
+                    baudRate = Convert.ToInt32(BaudRateDefault);
             }
         }
 
@@ -79,9 +98,7 @@ namespace ASCOM.MiFocuser
 
         public void Dispose()
         {
-            try { if (connectedState) Connected = false; } catch { }
-            link?.Dispose();
-            link = null;
+            try { DisconnectInternal(); } catch { }
             if (tl != null)
             {
                 tl.Enabled = false;
@@ -94,6 +111,52 @@ namespace ASCOM.MiFocuser
         {
             if (!connectedState)
                 throw new ASCOM.NotConnectedException(member + ": no conectado");
+        }
+
+        private void DisconnectInternal()
+        {
+            try { link?.Close(); } catch { }
+            try { link?.Dispose(); } catch { }
+            link = null;
+            connectedState = false;
+        }
+
+        private string SendCommandChecked(string member, string command)
+        {
+            CheckConnected(member);
+            try
+            {
+                return link.SendCommand(command);
+            }
+            catch (TimeoutException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.DriverException(member + ": timeout de comunicacion serie", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.NotConnectedException(member + ": puerto serie no disponible", ex);
+            }
+            catch (IOException ex)
+            {
+                DisconnectInternal();
+                throw new ASCOM.NotConnectedException(member + ": enlace serie cerrado", ex);
+            }
+        }
+
+        internal static string[] GetAvailablePorts()
+        {
+            try
+            {
+                var ports = SerialPort.GetPortNames();
+                Array.Sort(ports, StringComparer.OrdinalIgnoreCase);
+                return ports;
+            }
+            catch
+            {
+                return new string[0];
+            }
         }
     }
 }

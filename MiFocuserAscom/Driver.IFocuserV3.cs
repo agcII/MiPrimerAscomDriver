@@ -8,16 +8,14 @@ namespace ASCOM.MiFocuser
 
         public void Halt()
         {
-            CheckConnected("Halt");
-            link.SendCommand("H");
+            SendCommandChecked("Halt", "H");
         }
 
         public bool IsMoving
         {
             get
             {
-                CheckConnected("IsMoving");
-                return link.SendCommand("S") == "1";
+                return SendCommandChecked("IsMoving", "S") == "1";
             }
         }
 
@@ -35,15 +33,17 @@ namespace ASCOM.MiFocuser
             CheckConnected("Move");
             if (Position < 0 || Position > cachedMaxStep)
                 throw new ASCOM.InvalidValueException("Move", Position.ToString(CultureInfo.InvariantCulture), "0.." + cachedMaxStep);
-            link.SendCommand("M" + Position.ToString(CultureInfo.InvariantCulture));
+            SendCommandChecked("Move", "M" + Position.ToString(CultureInfo.InvariantCulture));
         }
 
         public int Position
         {
             get
             {
-                CheckConnected("Position");
-                return int.Parse(link.SendCommand("P"), CultureInfo.InvariantCulture);
+                var response = SendCommandChecked("Position", "P");
+                if (!int.TryParse(response, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                    throw new ASCOM.DriverException("Position: respuesta invalida del controlador: " + response);
+                return value;
             }
         }
 
@@ -62,11 +62,12 @@ namespace ASCOM.MiFocuser
         {
             get
             {
-                CheckConnected("Temperature");
-                var r = link.SendCommand("T");
+                var r = SendCommandChecked("Temperature", "T");
                 if (r == "NA")
                     throw new ASCOM.PropertyNotImplementedException("Temperature", false);
-                return double.Parse(r, CultureInfo.InvariantCulture);
+                if (!double.TryParse(r, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var temp))
+                    throw new ASCOM.DriverException("Temperature: respuesta invalida del controlador: " + r);
+                return temp;
             }
         }
     }
